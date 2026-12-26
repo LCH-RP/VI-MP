@@ -15,6 +15,7 @@
 #include "concore.h"
 #include "drivetrain.h"
 #include "headmesh.h"
+#include "gamehud.h"
 #include "resource_draw.h"
 #include "resource_settings.h"
 #include "scriptpeds.h"
@@ -275,6 +276,8 @@ void onBlob(uint8_t kind, const std::vector<uint8_t>& body);
 void tick();
 // SetGameMouseBlocked(true): the first resource that has it set (empty: none), for mouseblock.h.
 std::string gameMouseBlockedBy();
+// SetGameInterfaceOption: the settings of the game's interface the running resources hold (gamehud.h).
+const gamehud::Asks& interfaceAsks();
 void beginDrawFrame();
 const std::vector<resource_draw::Command>& drawCommands();
 std::vector<resource_settings::Row> settingRows();
