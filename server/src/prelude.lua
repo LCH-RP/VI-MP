@@ -1745,6 +1745,7 @@ if not IS_SERVER then
 		function GetPedHeadMesh(ped) return host.get_ped_head_mesh(ped) end
 		if host.dump_ped_head then function DumpPedHead(ped) return host.dump_ped_head(ped) end end -- lab only
 	end
+	if host.get_ped_outfit_now then function GetPedOutfitNow(ped) return host.get_ped_outfit_now(ped) end end -- lab only
 	function DeleteEntity(e) host.delete_entity(e) end
 	DeleteVehicle = DeleteEntity
 	DeletePed = DeleteEntity
