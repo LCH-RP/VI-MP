@@ -5,7 +5,7 @@
 
 namespace headdump {
 
-constexpr size_t kMost = 480 * 1024;
+constexpr size_t kMost = 1200 * 1024;
 
 struct Out {
     std::string bytes;
@@ -62,20 +62,34 @@ const char* take(Entity e, std::string& text) {
                 if (isInside(b)) out.add(b, 0x80);
         }
     }
-    // What belongs to this person alone: the look, what it names, and the values of the rig.
+    // What belongs to this person alone. The piece's own objects, one for each detail, with two steps of what they name.
+    for (size_t d = 1; d < piece.size() && d < 9; d += 3) {
+        for (const uint64_t a : out.add(piece[d], 0x200)) {
+            if (!headmesh::pointer(a) || isInside(a)) continue;
+            for (const uint64_t b : out.add(a, 0x200))
+                if (headmesh::pointer(b) && !isInside(b)) out.add(b, 0x100);
+        }
+    }
+    // The look and what it names.
     for (const uint64_t a : out.add(look, 0x400))
         if (headmesh::pointer(a) && !isInside(a)) out.add(a, 0x100);
+    // Every store of controls of its rig: the body's is one of them.
     uint32_t id = 0;
-    if (mem.read(ped + 0x9C, &id, 4)) {
-        pedbody::GameBody body(e, static_cast<uintptr_t>(ped), id);
-        if (const uint64_t store = body.store()) {
+    uintptr_t object = 0, inner = 0, controls = 0;
+    if (mem.read(ped + 0x9C, &id, 4) && pedbody::GameBody(e, static_cast<uintptr_t>(ped), id).chain(object, inner, controls)) {
+        out.add(object, 0x200);
+        out.add(inner, 0x200);
+        const auto stores = out.add(controls, 0x100);
+        for (size_t i = 2; i < 2 + pedbody::kTypes && i < stores.size(); ++i) {
+            const uint64_t store = stores[i];
             uint64_t rows = 0, values = 0;
             uint32_t n = 0;
+            if (!headmesh::pointer(store)) continue;
             out.add(store, 0x80);
-            if (mem.read(store + 0x20, &rows, 8) && mem.read(store + 0x50, &n, 4) && mem.read(store + 0x68, &values, 8) && n && n < 8000) {
-                out.add(rows, (size_t(n) * 12 + 7) & ~size_t(7));
-                out.add(values, (size_t(n) * 4 + 7) & ~size_t(7));
-            }
+            if (!mem.read(store + 0x20, &rows, 8) || !mem.read(store + 0x50, &n, 4) || !mem.read(store + 0x68, &values, 8) || !n || n > 8000) continue;
+            // The list is aligned to 4 only; a value's place can be a little past n.
+            out.add(rows & ~uint64_t(7), (size_t(n) * 12 + 15) & ~size_t(7));
+            out.add(values & ~uint64_t(7), (size_t(n) * 4 + 0x107) & ~size_t(7));
         }
     }
     logf("head dump: %zu bytes, %zu objects", out.bytes.size(), out.seen.size());

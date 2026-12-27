@@ -165,6 +165,16 @@ public:
         return ok;
     }
 
+    // Lab only (headdump.h): the objects on the way to the stores, and all of the stores and not only the body's.
+    bool chain(uintptr_t& object, uintptr_t& inner, uintptr_t& controls) {
+        object = inner = controls = 0;
+        uintptr_t part = 0;
+        uint8_t t1 = 0, t3 = 0;
+        return pedbody::supported() && callEntityFromId(id_, object) && plausiblePtr(object) && rd(g_base + kType3Rva, t3) &&
+               rd(g_base + kType1Rva, t1) && partOf(object, t3, part) && rdPtr(part + 8, inner) && partOf(inner, t1, part) &&
+               rdPtr(part + 0x18, controls);
+    }
+
 private:
 #pragma pack(push, 1)
     struct Listed {  // 12 bytes in the store's list
