@@ -328,6 +328,17 @@ bool setText(int prompt, const char* utf8) {
     return setTextRaw(p, utf8, len, h | 1);
 }
 
+int shown() {
+    if (!g_ready) return -1;
+    uint8_t* ps[128];
+    int n = gamePrompts(ps, 128), drawn = 0;
+    for (int i = 0; i < n; ++i) {
+        uint32_t ui = 1;
+        if (ps[i] && readU32(ps[i] + kUiState, ui) && ui == 0) ++drawn;
+    }
+    return drawn;
+}
+
 void tick() {
     if (!g_ready) return;
     uint64_t now = GetTickCount64();

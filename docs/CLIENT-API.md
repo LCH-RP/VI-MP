@@ -699,6 +699,8 @@ plain text, the key, and hiding the game's own prompts.
   changes them. On game build 1.0.2.1: 109 is E, 155 is Q, 205 is F, 268 is R and 416 is G.
 - `SetPlayerActionsByNameHidden(nameHash[, hidden])` hides the game's own prompts of that name (`false` shows them) and
   returns how many there are now, or -1 when unsupported. Call it again for prompts the game makes later.
+- `GetGamePromptsShown()` returns how many prompts are drawn in the bottom right corner now, the game's own included, or
+  -1 when unsupported.
 - `InsertListMenuItemText(text[, visible[, enabled[, selectable[, index]]]])` adds an item to the list menu that is open.
   The three booleans are `true` by default, and `index` -1 (the default) is the end.
 
