@@ -23,6 +23,14 @@ const char* setActionInput(const char* resource, int actionHandle, uint16_t id1,
 // Returns the number of matching pool slots updated (or -1 on error).
 int setActionsByNameHidden(const char* resource, uint32_t nameHash, bool hidden);
 
+// Lab only: the actions in the pool now, up to `max`. Returns how many, or -1 when unsupported. Reads, changes nothing.
+struct Action {
+    int handle;
+    uint32_t name, flags;
+    uint16_t input1, input2;
+};
+int list(Action* out, int max);
+
 // The inputs it replaced and the actions only it hid go back to what the game had.
 void resourceStopped(const char* resource);
 }  // namespace native_interactions
