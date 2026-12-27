@@ -1841,6 +1841,11 @@ if not IS_SERVER then
 	-- VI:MP: the game reads no keyboard while true (a page that takes only the mouse, so the game window stays in
 	-- front: an inventory, a phone, a chat whose keys come through RegisterRawKeymap). Keys bound by scripts still work.
 	function SetGameKeyboardBlocked(on) host.block_keys(on and true or false) end
+	-- VI:MP: the game does not see one key (a virtual key code) while true, until false or the resource stops. Keys
+	-- bound by scripts, the chat and pages still get it. False when it is no such key (a mouse button, Escape).
+	function SetGameKeyBlocked(vk, on)
+		return host.block_key ~= nil and host.block_key(math.tointeger(tonumber(vk)) or 0, on and true or false)
+	end
 	-- VI:MP: the pad's buttons (XINPUT_GAMEPAD_* bits, A = 0x1000), or nil (no pad, game not in front).
 	-- Works while a page holds the keyboard, when the game's own pad controls are blocked.
 	function GetGamepadButtons() return host.pad_buttons() end

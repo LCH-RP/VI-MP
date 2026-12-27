@@ -49,6 +49,7 @@ std::atomic<bool> g_want{false};       // a page is open and the game's window i
 std::atomic<bool> g_drawCursor{false}; // our cursor is to be drawn (a page holds the cursor, the game hides Windows')
 std::atomic<int> g_cursorMode{0};  // setCursorMode
 std::atomic<int> g_consoleKey{0};  // setConsoleKeys
+std::atomic<bool> g_keyBlocked[256];  // setKeyBlocked
 std::atomic<bool> g_consoleOpen{false};
 std::atomic<int> g_inHook{0};
 // The input ring of each Source, mapped once for each helper and kept until stop() (the hook may be writing).
@@ -139,6 +140,7 @@ bool g_heldKey[256] = {};    // keys that went down to the page (their up follow
 bool g_heldButton[5] = {};   // the same for mouse buttons
 std::atomic<bool> g_anyHeld{false};  // one of them, for our thread
 ConsoleKeys g_consoleKeys;
+ConsoleKeys g_blockedKeys;  // those of setKeyBlocked, one at a time
 
 // `state`: GetKeyState on the game window's thread (the keys as of the message), GetAsyncKeyState on ours, whose
 // queue gets no input.
@@ -354,6 +356,11 @@ void onMessage(MSG& m) {
                 m.hwnd == GetForegroundWindow() && keyheld::movementIndex(vk) >= 0) {
                 Locked l;
                 g_movement.event(vk, down, down && (m.lParam & (1LL << 30)), m.time);
+            }
+            if (g_blockedKeys.take(m.message, m.wParam, m.lParam,
+                                   g_keyBlocked[vk].load(std::memory_order_relaxed) ? vk : 0, false)) {
+                m.message = WM_NULL;
+                return;
             }
             const int consoleKey = g_consoleKey.load(std::memory_order_relaxed);
             if (g_consoleKeys.take(m.message, m.wParam, m.lParam, static_cast<UINT>(consoleKey),
@@ -1294,6 +1301,10 @@ void setCursorMode(int mode) { g_cursorMode.store(mode, std::memory_order_relaxe
 void setConsoleKeys(int key, bool open) {
     g_consoleKey.store(key, std::memory_order_relaxed);
     g_consoleOpen.store(open, std::memory_order_relaxed);
+}
+
+void setKeyBlocked(int key, bool blocked) {
+    if (key > 0 && key < 256) g_keyBlocked[key].store(blocked, std::memory_order_relaxed);
 }
 
 void setDrawInFrame(bool frame) { g_drawInFrame.store(frame, std::memory_order_relaxed); }
