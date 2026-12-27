@@ -2,7 +2,7 @@
 name: Combined client
 on:
   push:
-    branches: ['leonida/**']
+    branches: ['leonida/**', 'prova/**']
 permissions:
   contents: read
 jobs:
@@ -39,7 +39,8 @@ jobs:
           name: vimp-combined-client
           path: build/client/Release/vimp.dll
           if-no-files-found: error
-  # The owner of this fork asked for the file here (2026-12-27): only this job may write, and only this one branch.
+  # The owner of this fork asked for the file here (2026-12-27): only this job may write, and only the
+  # build's own branch: one for each source branch, so that a build never replaces another version's file.
   publish:
     needs: client
     runs-on: ubuntu-latest
@@ -50,15 +51,16 @@ jobs:
         with:
           name: vimp-combined-client
           path: out
-      - name: Save vimp.dll in the branch build-leonida
+      - name: Save vimp.dll in its own branch (leonida/0.4.0-beta.3 goes to build-leonida-0.4.0-beta.3)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          OUT="build-${GITHUB_REF_NAME//\//-}"
           cd out
           sha256sum vimp.dll | tee vimp.dll.sha256
           echo "Test build of ${GITHUB_SHA}, run ${GITHUB_RUN_ID}. Not a release of VI:MP." > README.md
-          git init -q -b build-leonida
+          git init -q -b "$OUT"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A && git commit -qm "Test build of ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-leonida
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$OUT"
