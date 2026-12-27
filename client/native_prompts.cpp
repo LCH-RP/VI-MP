@@ -401,8 +401,9 @@ int shown() {
     uint8_t* ps[128];
     int n = gamePrompts(ps, 128), drawn = 0;
     for (int i = 0; i < n; ++i) {
-        uint32_t ui = 1;
-        if (ps[i] && readU32(ps[i] + kUiState, ui) && ui == 0) ++drawn;
+        // UI state 0 alone also holds prompts the game keeps ready but hides (5 were counted on an empty screen).
+        PromptState s{};
+        if (ps[i] && readState(ps[i], s) && s.ui == 0 && (s.visible & 1) && (s.attrs & 1)) ++drawn;
     }
     return drawn;
 }
