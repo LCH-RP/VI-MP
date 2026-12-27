@@ -38,6 +38,9 @@ bool labelText(uint32_t label, std::string& out);
 // The label of a street's name, from the code GET_STREET_NAME_AT_COORD gives; 0 for a code that is no street.
 uint32_t streetLabel(uint32_t code);
 
+// How many prompts the game draws now (its own and the scripts'), or -1 when off. Reads only.
+int shown();
+
 // Every frame: the group, and the diagnostics.
 void tick();
 

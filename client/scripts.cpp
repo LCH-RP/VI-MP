@@ -2456,6 +2456,12 @@ int l_prompt_register_end(lua_State* L) {
     return r;
 }
 
+// GetGamePromptsShown() -> count: the prompts drawn in the bottom right corner now, or -1 when unsupported.
+int l_prompts_shown(lua_State* L) {
+    lua_pushinteger(L, native_prompts::shown());
+    return 1;
+}
+
 int l_prompt_delete(lua_State* L) {
     native_prompts::untrack(static_cast<int>(argInt(L, 1)));
     return callTyped(L, upNative(L), 1);
@@ -4434,6 +4440,8 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
     lua_pushlightuserdata(L, raw);
     lua_pushcclosure(L, l_blip_custom_name, 1);
     lua_setglobal(L, "SetBlipCustomName");
+    lua_pushcfunction(L, l_prompts_shown);
+    lua_setglobal(L, "GetGamePromptsShown");
     lua_pushcfunction(L, l_action_label_text);
     lua_setglobal(L, "SetPlayerActionLabelText");
     lua_pushcfunction(L, l_insert_list_menu_item_text);
