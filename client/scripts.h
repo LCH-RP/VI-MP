@@ -209,6 +209,8 @@ struct Env {
     // GetPedHeadMesh (headmesh.h, pedhead.h): null when the head was found, otherwise a reason; what else was found is there.
     const char* (*headMesh)(Entity ped, headmesh::Result& out) = nullptr;
     const char* (*headDump)(Entity ped, std::string& text) = nullptr;  // lab only (headdump.h)
+    // GetPedOutfitNow, lab only: what any ped of this game wears, { hash, variant, category }. Null when read, otherwise why not.
+    const char* (*pedOutfit)(Entity ped, std::vector<std::array<uint32_t, 3>>& rows) = nullptr;
     unsigned (*scanBones)(const std::string&, bonepreview::Scan&) = nullptr;
     bool (*previewBones)(const std::string&, unsigned, const bonepreview::Batch&, unsigned&) = nullptr;
     void (*clearBones)(const std::string&) = nullptr;
