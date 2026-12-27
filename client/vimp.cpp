@@ -6355,6 +6355,7 @@ namespace {
 
 #include "pendingguard.h"
 #include "pedbody.h"
+#include "pedhead.h"
 #include "playerbones.h"
 #include "boom.h"
 #include "worldsync.h"
@@ -12168,6 +12169,7 @@ void scriptMain() {
             return pedbody::g_peds.setScale(ped.a, ped.b, scale, resource);
         };
         env.resetBody = [](Entity ped) { return pedbody::g_peds.reset(ped.a, ped.b); };
+        env.headMesh = pedhead::find;
         env.bodyResourceStopped = [](const std::string& resource) { pedbody::g_peds.resourceStopped(resource); };
         env.captureOutfitRefs = [](std::string& token) -> const char* {
             const uint32_t build = ::vimp::gamehost::runtime_info().game_build_stamp();
