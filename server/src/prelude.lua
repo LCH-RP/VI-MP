@@ -1743,6 +1743,7 @@ if not IS_SERVER then
 	-- the list of every mesh found on the ped; without a head nil, why and that list. Not defined in an older client.
 	if host.get_ped_head_mesh then
 		function GetPedHeadMesh(ped) return host.get_ped_head_mesh(ped) end
+		if host.dump_ped_head then function DumpPedHead(ped) return host.dump_ped_head(ped) end end -- lab only
 	end
 	function DeleteEntity(e) host.delete_entity(e) end
 	DeleteVehicle = DeleteEntity
