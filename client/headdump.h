@@ -70,9 +70,9 @@ const char* take(Entity e, std::string& text) {
                 if (headmesh::pointer(b) && !isInside(b)) out.add(b, 0x100);
         }
     }
-    // The look and what it names.
+    // The look and what it names: lists with a row or more for each piece.
     for (const uint64_t a : out.add(look, 0x400))
-        if (headmesh::pointer(a) && !isInside(a)) out.add(a, 0x100);
+        if (headmesh::pointer(a) && !isInside(a)) out.add(a, 0x2000);
     // Every store of controls of its rig: the body's is one of them.
     uint32_t id = 0;
     uintptr_t object = 0, inner = 0, controls = 0;
