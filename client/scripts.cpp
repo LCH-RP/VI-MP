@@ -3686,6 +3686,33 @@ int h_set_ped_body_scale(lua_State* L) {
     const float scale = static_cast<float>(lua_tonumber(L, 2));
     return bodyResult(L, g_env.setBodyScale ? g_env.setBodyScale(bodyPed(L), scale, vmOf(L)->name) : "unsupported");
 }
+void pushMesh(lua_State* L, const headmesh::Mesh& m) {
+    lua_createtable(L, 0, 9);
+    const auto whole = [&](const char* key, lua_Integer v) { lua_pushinteger(L, v), lua_setfield(L, -2, key); };
+    whole("vertices", m.head.vertices);
+    whole("piece", m.piece);
+    whole("detail", m.detail);
+    whole("steps", m.steps);
+    whole("mode", m.head.mode);
+    char text[17];
+    std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(m.shape));
+    lua_pushstring(L, text), lua_setfield(L, -2, "shape");
+    lua_createtable(L, 3, 0);
+    for (int k = 0; k < 3; ++k) lua_pushnumber(L, m.box.hi[k] - m.box.lo[k]), lua_rawseti(L, -2, k + 1);
+    lua_setfield(L, -2, "size");
+    lua_pushboolean(L, m.head.layout == headmesh::kLeadLayout), lua_setfield(L, -2, "lead");
+    lua_pushboolean(L, m.face.ok), lua_setfield(L, -2, "face");
+}
+// The head's mesh and { every mesh of the ped }; without a head nil, why and what was found.
+int h_get_ped_head_mesh(lua_State* L) {
+    headmesh::Result r;
+    const char* reason = g_env.headMesh ? g_env.headMesh(bodyPed(L), r) : "unsupported";
+    if (reason) lua_pushnil(L), lua_pushstring(L, reason);
+    else pushMesh(L, r.meshes[static_cast<size_t>(r.best)]);
+    lua_createtable(L, static_cast<int>(r.meshes.size()), 0);
+    for (size_t i = 0; i < r.meshes.size(); ++i) pushMesh(L, r.meshes[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    return reason ? 3 : 2;
+}
 int h_reset_ped_body(lua_State* L) { return bodyResult(L, g_env.resetBody ? g_env.resetBody(bodyPed(L)) : "unsupported"); }
 struct EntityLists {
     bool known = false;
@@ -4261,7 +4288,7 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
         {"set_player_outfit_refs", h_set_player_outfit_refs}, {"player_outfit_refs_state", h_player_outfit_refs_state},
         {"scan_player_bones", h_scan_bones}, {"preview_player_bones", h_preview_bones}, {"clear_player_bones", h_clear_bones},
         {"set_ped_body_shape", h_set_ped_body_shape}, {"get_ped_body_shape", h_get_ped_body_shape},
-        {"get_ped_body_controls", h_get_ped_body_controls}, {"set_ped_body_scale", h_set_ped_body_scale},
+        {"get_ped_body_controls", h_get_ped_body_controls}, {"get_ped_head_mesh", h_get_ped_head_mesh}, {"set_ped_body_scale", h_set_ped_body_scale},
         {"reset_ped_body", h_reset_ped_body},
         {"vehicle_plate", h_vehicle_plate}, {"set_vehicle_plate", h_set_vehicle_plate},
         {"vehicle_sign", h_vehicle_sign},

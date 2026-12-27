@@ -1739,6 +1739,11 @@ if not IS_SERVER then
 		function SetPedBodyScale(ped, scale) return host.set_ped_body_scale(ped, scale) end
 		function ResetPedBody(ped) return host.reset_ped_body(ped) end
 	end
+	-- The mesh of the head a ped wears, read only: { vertices, piece, detail, steps, mode, shape, size, lead, face } and
+	-- the list of every mesh found on the ped; without a head nil, why and that list. Not defined in an older client.
+	if host.get_ped_head_mesh then
+		function GetPedHeadMesh(ped) return host.get_ped_head_mesh(ped) end
+	end
 	function DeleteEntity(e) host.delete_entity(e) end
 	DeleteVehicle = DeleteEntity
 	DeletePed = DeleteEntity

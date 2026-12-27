@@ -14,6 +14,7 @@
 #include "bonepreview.h"
 #include "concore.h"
 #include "drivetrain.h"
+#include "headmesh.h"
 #include "resource_draw.h"
 #include "resource_settings.h"
 #include "scriptpeds.h"
@@ -204,6 +205,8 @@ struct Env {
     const char* (*bodyControls)(Entity ped, std::vector<bodyshape::Control>& own) = nullptr;
     const char* (*setBodyScale)(Entity ped, float scale, const std::string& resource) = nullptr;
     const char* (*resetBody)(Entity ped) = nullptr;
+    // GetPedHeadMesh (headmesh.h, pedhead.h): null when the head was found, otherwise a reason; what else was found is there.
+    const char* (*headMesh)(Entity ped, headmesh::Result& out) = nullptr;
     unsigned (*scanBones)(const std::string&, bonepreview::Scan&) = nullptr;
     bool (*previewBones)(const std::string&, unsigned, const bonepreview::Batch&, unsigned&) = nullptr;
     void (*clearBones)(const std::string&) = nullptr;

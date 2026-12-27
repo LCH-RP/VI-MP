@@ -576,6 +576,10 @@ target_compile_options(player_spawn_test PRIVATE /W4 /EHsc /utf-8)
 add_executable(bodyshape_test bodyshape_test.cpp)
 target_compile_options(bodyshape_test PRIVATE /W4 /EHsc /utf-8)
 
+# headmesh_test: the head's mesh found from a ped and measured (headmesh.h) in a made-up memory, no game.
+add_executable(headmesh_test headmesh_test.cpp)
+target_compile_options(headmesh_test PRIVATE /W4 /EHsc /utf-8)
+
 # logup_test: our log cut into pieces of whole lines and sent within the rate (logup.h), no game.
 add_executable(logup_test logup_test.cpp)
 target_compile_options(logup_test PRIVATE /W4 /EHsc /utf-8)
