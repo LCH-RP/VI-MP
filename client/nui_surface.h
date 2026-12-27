@@ -439,6 +439,8 @@ keyheld::MotionFrame sampleMovement(unsigned bindings);
 void setCursorMode(int mode);
 // The F8 console's key and whether it is open (ConsoleKeys), every frame.
 void setConsoleKeys(int key, bool open);
+// One key the game must not see in its window's messages, whatever is open (SetGameKeyBlocked).
+void setKeyBlocked(int key, bool blocked);
 // Whether any page is open (nothing is shown otherwise).
 void setShown(bool any);
 // The page's cursor, in pixels of the game's client area (GetNuiCursorPosition); false before open().

@@ -45,6 +45,7 @@
 #include "js.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <atomic>
@@ -146,6 +147,7 @@ struct Vm {
     // SetGameKeyboardBlocked(true): the game reads no keyboard (nor the pad's d-pad, A and B) while this is set,
     // from the next frame until false or the resource stops. Keys bound by scripts still work.
     bool blockKeys = false;
+    std::array<bool, 256> blockedKeys{};  // SetGameKeyBlocked: single keys, by virtual key
     bool gameEvents = false;  // it listens to gameEventTriggered
     // SetGameMouseBlocked(true): the game reads no mouse (the camera does not turn, clicks do not reach it) while
     // this is set, from the next frame until false or the resource stops (mouseblock.h).
@@ -3892,6 +3894,15 @@ int h_block_keys(lua_State* L) {
     return 0;
 }
 
+// block_key(vk, on): false for what is no key of the keyboard (the mouse's buttons) and for Escape, the way out.
+int h_block_key(lua_State* L) {
+    const int64_t vk = lua_isinteger(L, 1) ? lua_tointeger(L, 1) : 0;
+    const bool ok = vk > VK_XBUTTON2 && vk < 256 && vk != VK_ESCAPE;
+    if (ok) vmOf(L)->blockedKeys[static_cast<size_t>(vk)] = lua_toboolean(L, 2) != 0;
+    lua_pushboolean(L, ok);
+    return 1;
+}
+
 bool gameFocused();
 // FiveM's IsRawKey* functions (rawkeys.h): read once a frame by the tick, from a script's first ask on.
 rawkeys::State g_raw;
@@ -4275,7 +4286,7 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
         {"server_endpoint", h_server_endpoint}, {"game_build", h_game_build},
         {"voice", h_voice}, {"voice_ptt", h_voice_ptt}, {"voice_talking", h_voice_talking}, {"voice_state", h_voice_state},
         {"key_mapping", h_key_mapping}, {"raw_keymap", h_raw_keymap},
-        {"raw_key", h_raw_key}, {"raw_key_disable", h_raw_key_disable}, {"block_keys", h_block_keys},
+        {"raw_key", h_raw_key}, {"raw_key_disable", h_raw_key_disable}, {"block_keys", h_block_keys}, {"block_key", h_block_key},
         {"pad_buttons", h_pad_buttons}, {"pad_axes", h_pad_axes},
         {"movement_input", h_movement_input}, {"launcher_language", h_launcher_language},
         {"block_mouse", h_block_mouse}, {"interface_option", h_interface_option}, {"kvp_get", h_kvp_get}, {"kvp_set", h_kvp_set},
@@ -5109,6 +5120,13 @@ void reset() {
 }
 
 size_t running() { return g_vms.size(); }
+
+bool gameKeyBlocked(int vk) {
+    if (vk <= 0 || vk > 255) return false;
+    for (auto& v : g_vms)
+        if (v->blockedKeys[static_cast<size_t>(vk)]) return true;
+    return false;
+}
 
 std::string gameMouseBlockedBy() {
     for (auto& v : g_vms)

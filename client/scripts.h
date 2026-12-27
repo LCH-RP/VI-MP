@@ -272,6 +272,8 @@ void onBlob(uint8_t kind, const std::vector<uint8_t>& body);
 void tick();
 // SetGameMouseBlocked(true): the first resource that has it set (empty: none), for mouseblock.h.
 std::string gameMouseBlockedBy();
+// SetGameKeyBlocked(vk, true): whether a running resource keeps this key from the game (phone.h, nui_surface.h).
+bool gameKeyBlocked(int vk);
 // SetGameInterfaceOption: the settings of the game's interface the running resources hold (gamehud.h).
 const gamehud::Asks& interfaceAsks();
 void beginDrawFrame();

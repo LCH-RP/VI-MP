@@ -160,6 +160,15 @@ void step(const std::vector<int>& keys, bool on, uint64_t now) {
     for (int k : g_extra)
         if (k > 0 && k < 256) want[k] = any = true;
     if (GetTickCount64() < g_escHideUntil.load(std::memory_order_relaxed)) want[VK_ESCAPE] = any = true;
+    static bool blocked[256] = {};
+    for (int k = 1; k < 256; ++k) {  // SetGameKeyBlocked
+        const bool b = scripts::gameKeyBlocked(k);
+        if (b) want[k] = any = true;
+        if (b == blocked[k]) continue;
+        blocked[k] = b;
+        nuisurf::setKeyBlocked(k, b);
+        logf("keys: key 0x%02X %s (SetGameKeyBlocked)", k, b ? "is kept from the game" : "is the game's again");
+    }
     for (int k = 0; k < 256; ++k) g_hide[k].store(want[k], std::memory_order_relaxed);
     g_any.store(any, std::memory_order_relaxed);
     // Looked at even with no key to hide: the mouse's buttons go through hook too (mouseblock.h).
