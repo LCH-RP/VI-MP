@@ -1123,6 +1123,8 @@ int pauseTest() {
         ActivateFrontendMenu(GetHashKey('FE_MENU_VERSION_LANDING_KEYMAPPING_MENU'), false, -1)
         ActivateFrontendMenu(GetHashKey('FE_MENU_VERSION_LANDING_MENU'), false, -1)
         ActivateFrontendMenu(GetHashKey('FE_MENU_VERSION_MP_PAUSE'), false, -1)
+        assert(SetGameKeyBlocked(0x4B, true) and SetGameKeyBlocked(0x4C, true) and SetGameKeyBlocked(0x4C, false))
+        assert(not SetGameKeyBlocked(1, true) and not SetGameKeyBlocked(0x1B, true) and not SetGameKeyBlocked('x', true))
         assert(SetGameInterfaceOption('compass', 'off'))
         assert(SetGameInterfaceOption('hit_markers', false))
         assert(SetGameInterfaceOption('minimap_size', 1))
@@ -1133,9 +1135,10 @@ int pauseTest() {
         assert(not ok and why == 'invalid value')
     )lua");
     if (scripts::interfaceAsks().all.size() != 3) ++g_errors;
+    if (!scripts::gameKeyBlocked(0x4B) || scripts::gameKeyBlocked(0x4C) || scripts::gameKeyBlocked(0x1B)) ++g_errors;
     if (g_blocked != 2 || g_settings != 2 || g_pauses != 1) ++g_errors;
     scripts::reset();
-    if (!scripts::interfaceAsks().all.empty()) ++g_errors;  // they went with the resource
+    if (!scripts::interfaceAsks().all.empty() || scripts::gameKeyBlocked(0x4B)) ++g_errors;  // they went with the resource
     std::printf(g_errors ? "pause test failed: %d (blocked %d, settings %d, pause %d)\n" : "pause test passed\n", g_errors,
                 g_blocked, g_settings, g_pauses);
     return g_errors ? 1 : 0;
