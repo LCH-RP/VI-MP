@@ -219,6 +219,37 @@ void showRaw(const Hidden* list, size_t count, uint32_t nameHash) {
     }
 }
 
+int listRaw(Action* out, int max) {
+    using Lock = void (*)(void*);
+    void* guard = reinterpret_cast<void*>(g_base + kGuard);
+    int count = 0;
+    __try {
+        reinterpret_cast<Lock>(g_base + kLock)(guard);
+        __try {
+            uint8_t* pool = *reinterpret_cast<uint8_t**>(g_base + kActionPool);
+            if (!pool) return 0;
+            uint8_t* items = *reinterpret_cast<uint8_t**>(pool + 0x0);
+            uint32_t stride = *reinterpret_cast<const uint32_t*>(pool + 0x8);
+            uint32_t maxN = *reinterpret_cast<const uint32_t*>(pool + 0xC);
+            if (!items || stride < 0x300 || stride > 0x2000 || maxN == 0 || maxN > 32768) return 0;
+            for (uint32_t i = 0; i < maxN && count < max; ++i) {
+                const uint8_t* a = items + static_cast<size_t>(i) * stride;
+                const int handle = *reinterpret_cast<const int*>(a + 0x248);
+                const uint32_t name = *reinterpret_cast<const uint32_t*>(a + 0x24);
+                if (handle <= 0 || !name) continue;
+                out[count++] = {handle, name, *reinterpret_cast<const uint32_t*>(a + 0x8C),
+                                *reinterpret_cast<const uint16_t*>(a + 0x2E8), *reinterpret_cast<const uint16_t*>(a + 0x2EA)};
+            }
+        } __finally {
+            reinterpret_cast<Lock>(g_base + kUnlock)(guard);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_base = 0;
+        return -1;
+    }
+    return count;
+}
+
 void forgetHidden(uint32_t nameHash) {
     g_hidden.erase(std::remove_if(g_hidden.begin(), g_hidden.end(), [&](const Hidden& h) { return h.name == nameHash; }),
                    g_hidden.end());
@@ -278,6 +309,8 @@ const char* setActionInput(const char* resource, int actionHandle, uint16_t id1,
     }
     return nullptr;
 }
+
+int list(Action* out, int max) { return g_base ? listRaw(out, max) : -1; }
 
 int setActionsByNameHidden(const char* resource, uint32_t nameHash, bool hidden) {
     if (nameHash == 0 || !g_base) return -1;

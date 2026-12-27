@@ -2456,6 +2456,24 @@ int l_prompt_register_end(lua_State* L) {
     return r;
 }
 
+// Lab only. ListPlayerActions() -> { { handle, name, flags, input, input2 }, ... }, or nil when unsupported.
+int l_list_actions(lua_State* L) {
+    static native_interactions::Action found[1024];
+    const int n = native_interactions::list(found, 1024);
+    if (n < 0) return 0;
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; ++i) {
+        const lua_Integer row[] = {found[i].handle, found[i].name, found[i].flags, found[i].input1, found[i].input2};
+        lua_createtable(L, 5, 0);
+        for (int k = 0; k < 5; ++k) {
+            lua_pushinteger(L, row[k]);
+            lua_rawseti(L, -2, k + 1);
+        }
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
+
 // GetGamePromptsShown() -> count: the prompts drawn in the bottom right corner now, or -1 when unsupported.
 int l_prompts_shown(lua_State* L) {
     lua_pushinteger(L, native_prompts::shown());
@@ -4489,6 +4507,8 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
     lua_pushlightuserdata(L, raw);
     lua_pushcclosure(L, l_blip_custom_name, 1);
     lua_setglobal(L, "SetBlipCustomName");
+    lua_pushcfunction(L, l_list_actions);
+    lua_setglobal(L, "ListPlayerActions");
     lua_pushcfunction(L, l_prompts_shown);
     lua_setglobal(L, "GetGamePromptsShown");
     lua_pushcfunction(L, l_action_label_text);
