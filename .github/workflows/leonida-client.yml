@@ -1,8 +1,8 @@
 # Test builds of the client on this fork only: never part of a pull request to VI-MP/VI-MP.
-name: Lab client
+name: Combined client
 on:
   push:
-    branches: ['lab/**']
+    branches: ['leonida/**']
 permissions:
   contents: read
 jobs:
@@ -21,22 +21,22 @@ jobs:
           path: third_party/opus
           key: opus-1.5.2
       - run: ./tools/fetch-opus.ps1
-      - name: Build vimp.dll and the test of the head's mesh
+      - name: Build vimp.dll and its tests
         env:
           CL: /MP
         run: |
           cmake -S client -B build/client -A x64
           if ($LASTEXITCODE) { throw 'configure failed' }
-          cmake --build build/client --config Release --parallel --target vimp headmesh_test scripts_test
+          cmake --build build/client --config Release --parallel --target vimp gamehud_test scripts_test
           if ($LASTEXITCODE) { throw 'build failed' }
-          & (Get-ChildItem build/client -Recurse -Filter headmesh_test.exe | Select-Object -First 1).FullName
-          if ($LASTEXITCODE) { throw 'headmesh_test failed' }
+          & (Get-ChildItem build/client -Recurse -Filter gamehud_test.exe | Select-Object -First 1).FullName
+          if ($LASTEXITCODE) { throw 'gamehud_test failed' }
           & build/client/Release/scripts_test.exe --pause-test
           if ($LASTEXITCODE) { throw 'scripts_test failed' }
           Get-FileHash build/client/Release/vimp.dll -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: vimp-lab-client
+          name: vimp-combined-client
           path: build/client/Release/vimp.dll
           if-no-files-found: error
   # The owner of this fork asked for the file here (2026-12-27): only this job may write, and only this one branch.
@@ -48,17 +48,17 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: vimp-lab-client
+          name: vimp-combined-client
           path: out
-      - name: Save vimp.dll in the branch lab-build
+      - name: Save vimp.dll in the branch build-leonida
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd out
           sha256sum vimp.dll | tee vimp.dll.sha256
           echo "Test build of ${GITHUB_SHA}, run ${GITHUB_RUN_ID}. Not a release of VI:MP." > README.md
-          git init -q -b lab-build
+          git init -q -b build-leonida
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A && git commit -qm "Test build of ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" lab-build
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-leonida
