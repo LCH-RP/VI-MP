@@ -12172,6 +12172,19 @@ void scriptMain() {
         env.resetBody = [](Entity ped) { return pedbody::g_peds.reset(ped.a, ped.b); };
         env.headMesh = pedhead::find;
         env.headDump = headdump::take;
+        env.pedOutfit = [](Entity ped, std::vector<std::array<uint32_t, 3>>& rows) -> const char* {
+            if (!pedbody::supported() || !osync::on() || !osync::g_body) return "unsupported";
+            static uint64_t next = 0;  // shared across all resources
+            const uint64_t now = GetTickCount64();
+            if (now < next) return "busy";
+            next = now + 30;
+            if (!ped.valid() || !entity_view::exists(ped)) return "no ped";
+            if (!osync::hasClothes(ped)) return "not ready";
+            outfit::List worn;
+            if (!osync::wears(ped, worn) || worn.empty()) return "capture failed";
+            for (const auto& it : worn) rows.push_back({it.hash, it.variant, osync::nSlot(it.hash)});
+            return nullptr;
+        };
         env.bodyResourceStopped = [](const std::string& resource) { pedbody::g_peds.resourceStopped(resource); };
         env.captureOutfitRefs = [](std::string& token) -> const char* {
             const uint32_t build = ::vimp::gamehost::runtime_info().game_build_stamp();
