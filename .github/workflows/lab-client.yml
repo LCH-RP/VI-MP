@@ -1,0 +1,39 @@
+# Test builds of the client on this fork only: never part of a pull request to VI-MP/VI-MP.
+name: Lab client
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+jobs:
+  client:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/cache@v4
+        with:
+          path: third_party/opus
+          key: opus-1.5.2
+      - run: ./tools/fetch-opus.ps1
+      - name: Build vimp.dll and the test of the head's mesh
+        env:
+          CL: /MP
+        run: |
+          cmake -S client -B build/client -A x64
+          if ($LASTEXITCODE) { throw 'configure failed' }
+          cmake --build build/client --config Release --parallel --target vimp headmesh_test
+          if ($LASTEXITCODE) { throw 'build failed' }
+          & (Get-ChildItem build/client -Recurse -Filter headmesh_test.exe | Select-Object -First 1).FullName
+          if ($LASTEXITCODE) { throw 'headmesh_test failed' }
+          Get-FileHash build/client/Release/vimp.dll -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vimp-lab-client
+          path: build/client/Release/vimp.dll
+          if-no-files-found: error
