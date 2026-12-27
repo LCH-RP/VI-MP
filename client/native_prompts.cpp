@@ -400,10 +400,29 @@ int shown() {
     if (!g_ready) return -1;
     uint8_t* ps[128];
     int n = gamePrompts(ps, 128), drawn = 0;
+    // Lab only: which prompts are counted and which are left out, each time that changes (at most twice a second).
+    static uint64_t lastKey = 0, lastLog = 0;
+    uint64_t key = 0;
+    for (int i = 0; i < n; ++i) {
+        PromptState s{};
+        if (ps[i] && readState(ps[i], s) && s.ui == 0)
+            key = key * 1099511628211ull + s.textHash + ((s.visible & 1) << 1) + (s.attrs & 1) + 1;
+    }
+    uint64_t now = GetTickCount64();
+    bool tell = key != lastKey && now - lastLog >= 500;
+    if (tell) lastKey = key, lastLog = now;
     for (int i = 0; i < n; ++i) {
         // UI state 0 alone also holds prompts the game keeps ready but hides (5 were counted on an empty screen).
         PromptState s{};
-        if (ps[i] && readState(ps[i], s) && s.ui == 0 && (s.visible & 1) && (s.attrs & 1)) ++drawn;
+        if (!ps[i] || !readState(ps[i], s) || s.ui != 0) continue;
+        const bool counted = (s.visible & 1) && (s.attrs & 1);
+        if (counted) ++drawn;
+        if (tell) {
+            char text[128] = "";
+            readGameString(ps[i] + kText, text, sizeof text);
+            logf("lab: prompt %s visible=%d enabled=%d group=0x%08X types=0x%X text=0x%08X \"%s\"",
+                 counted ? "counted" : "left out", s.visible & 1, static_cast<int>(s.attrs & 1), s.group, s.types, s.textHash, text);
+        }
     }
     return drawn;
 }
