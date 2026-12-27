@@ -3794,6 +3794,13 @@ int h_get_ped_head_mesh(lua_State* L) {
     for (size_t i = 0; i < r.meshes.size(); ++i) pushMesh(L, r.meshes[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
     return reason ? 3 : 2;
 }
+int h_dump_ped_head(lua_State* L) {  // lab only
+    std::string text;
+    const char* reason = g_env.headDump ? g_env.headDump(bodyPed(L), text) : "unsupported";
+    if (reason) return lua_pushnil(L), lua_pushstring(L, reason), 2;
+    lua_pushlstring(L, text.data(), text.size());
+    return 1;
+}
 int h_reset_ped_body(lua_State* L) { return bodyResult(L, g_env.resetBody ? g_env.resetBody(bodyPed(L)) : "unsupported"); }
 struct EntityLists {
     bool known = false;
@@ -4406,7 +4413,7 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
         {"set_player_outfit_refs", h_set_player_outfit_refs}, {"player_outfit_refs_state", h_player_outfit_refs_state},
         {"scan_player_bones", h_scan_bones}, {"preview_player_bones", h_preview_bones}, {"clear_player_bones", h_clear_bones},
         {"set_ped_body_shape", h_set_ped_body_shape}, {"get_ped_body_shape", h_get_ped_body_shape},
-        {"get_ped_body_controls", h_get_ped_body_controls}, {"get_ped_head_mesh", h_get_ped_head_mesh}, {"set_ped_body_scale", h_set_ped_body_scale},
+        {"get_ped_body_controls", h_get_ped_body_controls}, {"get_ped_head_mesh", h_get_ped_head_mesh}, {"dump_ped_head", h_dump_ped_head}, {"set_ped_body_scale", h_set_ped_body_scale},
         {"reset_ped_body", h_reset_ped_body},
         {"vehicle_plate", h_vehicle_plate}, {"set_vehicle_plate", h_set_vehicle_plate},
         {"vehicle_sign", h_vehicle_sign},

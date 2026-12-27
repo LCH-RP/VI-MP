@@ -212,6 +212,7 @@ struct Env {
     const char* (*resetBody)(Entity ped) = nullptr;
     // GetPedHeadMesh (headmesh.h, pedhead.h): null when the head was found, otherwise a reason; what else was found is there.
     const char* (*headMesh)(Entity ped, headmesh::Result& out) = nullptr;
+    const char* (*headDump)(Entity ped, std::string& text) = nullptr;  // lab only (headdump.h)
     unsigned (*scanBones)(const std::string&, bonepreview::Scan&) = nullptr;
     bool (*previewBones)(const std::string&, unsigned, const bonepreview::Batch&, unsigned&) = nullptr;
     void (*clearBones)(const std::string&) = nullptr;

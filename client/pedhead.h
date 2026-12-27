@@ -33,6 +33,9 @@ public:
         return true;
     }
 
+    // In the resource memory already found; asks nothing of the system.
+    bool known(uint64_t at, uint64_t& lo, uint64_t& hi) const { return lo = lo_, hi = hi_, at >= lo_ && at < hi_; }
+
 private:
     static bool query(uint64_t at, MEMORY_BASIC_INFORMATION& mem) {
         return VirtualQuery(reinterpret_cast<const void*>(static_cast<uintptr_t>(at)), &mem, sizeof mem) == sizeof mem;
