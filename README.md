@@ -1,1 +1,1 @@
-Test build of b1545c2d68f2c7bbe5d6ea41e3229d01c793f317, run 52181624204. Not a release of VI:MP.
+This branch is retired and holds no build. Each version now has its own branch: the one for VI:MP 0.4.0-beta.3 is `build-leonida-0.4.0-beta.3`.
