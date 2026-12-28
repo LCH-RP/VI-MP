@@ -756,6 +756,7 @@ struct LocalRefs {
 bool dressingLocal();     // SetPlayerOutfit's dressing, below
 void retireLocalDress();
 void endLocalDress();
+void endPedDress();  // SetPedOutfit's, below
 
 const char* wearLocalRefs(Ped me, const outfit::Refs& refs) {
     if (!on() || !me.valid() || !hasClothes(me) || !vimp::gamehost::has_native({kIsLoaded}) || !vimp::gamehost::has_native({kApply}) || !refStreamOk()) return "not available";
@@ -792,6 +793,7 @@ void reset() {
     g_localPiece = {};
     g_localRefs = {};
     endLocalDress();
+    endPedDress();
     forgetAll();
     g_allowSeen.clear();  // the game keeps its list; its add skips what it has
     g_sentFold = 0;
@@ -943,13 +945,8 @@ const char* dressLocal(Ped me, const outfit::List& list, uint64_t now) {
     return nullptr;
 }
 
-void stepLocalDress(Ped me, uint64_t now) {
-    for (size_t i = g_localWorn.size(); i-- > 0;)
-        if (now - g_localWorn[i].second >= outfit::Dress::kKeep) {
-            nRelease(g_localWorn[i].first);
-            g_localWorn.erase(g_localWorn.begin() + static_cast<ptrdiff_t>(i));
-        }
-    auto& d = g_localDress;
+// One step of dressing `me` in d.list. who: for the log. gone: `d` is empty again.
+void stepDress(LocalDress& d, Loose& loose, Ped me, const char* who, uint64_t now) {
     if (!d.active) return;
     const auto release = [&] {
         if (d.holding) nRelease(d.handle);
@@ -958,7 +955,7 @@ void stepLocalDress(Ped me, uint64_t now) {
     if (!me.valid() || me.a != d.owner.a || me.b != d.owner.b || !hasClothes(me)) {
         release();
         d = {};
-        logf("outfit: dressing us stopped: the body is another one now");
+        logf("outfit: dressing %s stopped: the body is another one now", who);
         return;
     }
     switch (d.job.next(now)) {
@@ -984,7 +981,7 @@ void stepLocalDress(Ped me, uint64_t now) {
                 ok = false;  // applied empty, it would strip us
                 why = "none of the items has a slot";
             } else {
-                allow("us", d.put, now);
+                allow(who, d.put, now);
                 for (const outfit::Item& it : d.put)
                     if (!nAddItem(h, it.key())) ++d.refused;
                 ok = request(h);
@@ -996,15 +993,15 @@ void stepLocalDress(Ped me, uint64_t now) {
     }
     case outfit::POLL: d.job.polled(nRequestId(d.handle, d.req) && nIsLoaded(d.req)); break;
     case outfit::APPLY:
-        g_localLoose.clear();
+        loose.clear();
         d.job.applied(nApply(me, d.req), now);
         break;
     case outfit::VERIFY: {
         outfit::List worn;
         const bool read = wears(me, worn);
         d.job.verified(read ? outfit::missing(d.list, worn) : -1);
-        if (read) startLoose(g_localLoose, me, d.list, worn, now);
-        logf("outfit: us: pass %d: %d of %zu items not on (%d refused by the game, %d without a slot), wearing %zu", d.job.pass,
+        if (read) startLoose(loose, me, d.list, worn, now);
+        logf("outfit: %s: pass %d: %d of %zu items not on (%d refused by the game, %d without a slot), wearing %zu", who, d.job.pass,
              d.job.last, d.list.size(), d.refused, d.left, worn.size());
         break;
     }
@@ -1013,9 +1010,106 @@ void stepLocalDress(Ped me, uint64_t now) {
         d.job.released(now);
         break;
     case outfit::DONE:
-        if (!d.job.pass) logf("outfit: us: not dressed after %d attempts (%s)", d.job.attempts, d.job.why);
+        if (!d.job.pass) logf("outfit: %s: not dressed after %d attempts (%s)", who, d.job.attempts, d.job.why);
         d = {};
         break;
+    }
+}
+
+void stepLocalDress(Ped me, uint64_t now) {
+    for (size_t i = g_localWorn.size(); i-- > 0;)
+        if (now - g_localWorn[i].second >= outfit::Dress::kKeep) {
+            nRelease(g_localWorn[i].first);
+            g_localWorn.erase(g_localWorn.begin() + static_cast<ptrdiff_t>(i));
+        }
+    stepDress(g_localDress, g_localLoose, me, "us", now);
+}
+
+// SetPedOutfit (lab only): a body a script made in this game, dressed the way our own ped and the copies are. One at a
+// time puts its outfit on; the others wait or only keep theirs. Nothing of it is sent to anybody.
+struct PedDress {
+    LocalDress d;
+    Loose loose;
+    Ped ped{};
+    uint64_t asked = 0;
+    int state = 1;     // 1 waiting or being dressed, 2 done, -1 not dressed
+    int missing = -1;  // items not on after the last pass (-1: not read)
+};
+std::map<std::pair<uint64_t, uint64_t>, PedDress> g_pedDress;  // by the ped's two cells
+constexpr size_t kMaxPedDress = 8;
+constexpr uint64_t kPedBodyWait = 8000;
+
+std::pair<uint64_t, uint64_t> pedKey(Ped p) { return {p.a, p.b}; }
+
+void endPedDress() {
+    for (auto& [key, x] : g_pedDress)
+        if (x.d.holding) nRelease(x.d.handle);
+    g_pedDress.clear();
+}
+
+const char* dressPed(Ped p, const outfit::List& list, uint64_t now) {
+    if (!on() || !g_body) return "not available";
+    if (list.empty()) return "no items";
+    if (!p.valid() || !ENTITY::DOES_ENTITY_EXIST(p)) return "no ped";
+    const auto it = g_pedDress.find(pedKey(p));
+    if (it != g_pedDress.end() && it->second.state == 1) return "busy";
+    if (it == g_pedDress.end() && g_pedDress.size() >= kMaxPedDress) return "too many";
+    if (it != g_pedDress.end() && it->second.d.holding) return "busy";  // the outfit that is on is still kept
+    PedDress x;
+    x.ped = x.d.owner = p;
+    x.d.list = list;
+    for (outfit::Item& i : x.d.list) i.variant = outfit::poolVariant(i.variant);
+    x.d.job = outfit::Dress(now);
+    x.d.active = true;
+    x.asked = now;
+    g_pedDress[pedKey(p)] = std::move(x);
+    return nullptr;
+}
+
+// 0 never asked for, else PedDress::state.
+int pedDressState(Ped p, int& missing) {
+    const auto it = g_pedDress.find(pedKey(p));
+    missing = it == g_pedDress.end() ? -1 : it->second.missing;
+    return it == g_pedDress.end() ? 0 : it->second.state;
+}
+
+void stepPedDress(uint64_t now) {
+    size_t kept = 0;
+    for (auto it = g_pedDress.begin(); it != g_pedDress.end();) {
+        PedDress& x = it->second;
+        if (!ENTITY::DOES_ENTITY_EXIST(x.ped)) {
+            if (x.d.holding) nRelease(x.d.handle);
+            it = g_pedDress.erase(it);
+            continue;
+        }
+        if (x.d.holding) ++kept;
+        ++it;
+    }
+    bool turn = true;
+    for (auto& [key, x] : g_pedDress) {
+        if (!x.loose.pieces.empty()) stepLoose(x.loose, x.ped, "a script's ped", now);
+        if (x.d.active) {
+            const bool settled = x.d.job.settled();
+            if (!settled) {
+                if (!turn) continue;
+                turn = false;  // whoever is not dressed yet holds the turn, also while it waits to try again
+                if (x.d.job.waits()) {
+                    if (kept >= static_cast<size_t>(outfit::kMaxKept)) continue;
+                    // A body made a moment ago may not be readable yet.
+                    if (!x.d.job.pass && outfit::since(x.asked, now) < kPedBodyWait && (!hasClothes(x.ped) || !bodyReady(x.ped))) continue;
+                }
+            }
+            const int pass = x.d.job.pass;
+            stepDress(x.d, x.loose, x.ped, "a script's ped", now);
+            if (x.d.active) {
+                if (x.d.job.checked) x.missing = x.d.job.last;
+                if (x.d.job.settled() && x.d.job.checked && !x.d.job.again && x.state == 1 && x.loose.pieces.empty()) x.state = 2;
+            } else if (x.state == 1 && x.loose.pieces.empty()) {
+                x.state = pass > 0 ? 2 : -1;
+            }
+        } else if (x.state == 1 && x.loose.pieces.empty()) {
+            x.state = 2;
+        }
     }
 }
 
@@ -1204,6 +1298,7 @@ void step(Ped me, uint64_t now) {
     stepLocalDress(me, now);
     stepLoose(g_localLoose, me, "us", now);
     if (!on()) return;
+    stepPedDress(now);
     if (me.valid()) readMine(me, now);
     // Copies that are gone, or whose ped is another now.
     for (auto it = g_copies.begin(); it != g_copies.end();) {

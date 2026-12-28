@@ -12185,6 +12185,22 @@ void scriptMain() {
             for (const auto& it : worn) rows.push_back({it.hash, it.variant, osync::nSlot(it.hash)});
             return nullptr;
         };
+        env.setPedOutfit = [](Entity ped, const std::vector<uint32_t>& items, const std::vector<uint32_t>& variants) -> const char* {
+            if (!ped.valid() || !entity_view::exists(ped)) return "no ped";
+            const Ped me = pedread::local_ped();
+            if (ped.a == me.a && ped.b == me.b) return "our own ped";  // SetPlayerOutfit
+            for (const auto& [id, rm] : g_remotes)
+                if (rm.spawned && rm.ped.a == ped.a && rm.ped.b == ped.b) return "a copy";  // dressed by osync::step
+            outfit::List l;
+            for (size_t i = 0; i < items.size(); ++i) {
+                outfit::Item it;
+                it.hash = items[i];
+                if (i < variants.size()) it.variant = variants[i];
+                l.push_back(it);
+            }
+            return osync::dressPed(ped, l, GetTickCount64());
+        };
+        env.pedOutfitState = [](Entity ped, int& missing) { return osync::pedDressState(ped, missing); };
         env.bodyResourceStopped = [](const std::string& resource) { pedbody::g_peds.resourceStopped(resource); };
         env.captureOutfitRefs = [](std::string& token) -> const char* {
             const uint32_t build = ::vimp::gamehost::runtime_info().game_build_stamp();

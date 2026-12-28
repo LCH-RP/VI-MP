@@ -3540,13 +3540,13 @@ int h_replace_outfit_item(lua_State* L) {
 }
 // SetPlayerOutfit({item, ...} [, {variant, ...}]): each an item hash, a number or "0x..." text; at most 64 (outfit.h's
 // kMax). The variant at the same place is the style that item is worn in; none, or 0: its plain style.
-int h_set_player_outfit(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TTABLE);
-    const bool styled = lua_istable(L, 2);
-    std::vector<uint32_t> items, variants;
-    const lua_Integer n = static_cast<lua_Integer>(lua_rawlen(L, 1));
+// The two lists at `at` and `at` + 1 of the stack.
+void readOutfitLists(lua_State* L, int at, std::vector<uint32_t>& items, std::vector<uint32_t>& variants) {
+    luaL_checktype(L, at, LUA_TTABLE);
+    const bool styled = lua_istable(L, at + 1);
+    const lua_Integer n = static_cast<lua_Integer>(lua_rawlen(L, at));
     for (lua_Integer i = 1; i <= n && items.size() < 64; ++i) {
-        lua_rawgeti(L, 1, i);
+        lua_rawgeti(L, at, i);
         uint32_t h = 0;
         if (lua_isinteger(L, -1)) h = static_cast<uint32_t>(lua_tointeger(L, -1));
         else if (lua_type(L, -1) == LUA_TSTRING) h = static_cast<uint32_t>(std::strtoull(lua_tostring(L, -1), nullptr, 0));
@@ -3555,13 +3555,17 @@ int h_set_player_outfit(lua_State* L) {
         if (!h) continue;
         items.push_back(h);
         if (!styled) continue;
-        lua_rawgeti(L, 2, i);
+        lua_rawgeti(L, at + 1, i);
         uint32_t v = 0;
         if (lua_isinteger(L, -1)) v = static_cast<uint32_t>(lua_tointeger(L, -1));
         else if (lua_isnumber(L, -1)) v = static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, -1)));
         lua_pop(L, 1);
         variants.push_back(v);
     }
+}
+int h_set_player_outfit(lua_State* L) {
+    std::vector<uint32_t> items, variants;
+    readOutfitLists(L, 1, items, variants);
     const int r = g_env.setOutfit ? g_env.setOutfit(items, variants) : -1;
     lua_pushboolean(L, r == 1);
     if (r == 1) return 1;
@@ -3833,6 +3837,21 @@ int h_get_ped_outfit_now(lua_State* L) {  // lab only
         lua_rawseti(L, -2, ++i);
     }
     return 1;
+}
+int h_set_ped_outfit(lua_State* L) {  // lab only
+    std::vector<uint32_t> items, variants;
+    readOutfitLists(L, 2, items, variants);
+    const char* reason = g_env.setPedOutfit ? g_env.setPedOutfit(bodyPed(L), items, variants) : "unsupported";
+    lua_pushboolean(L, !reason);
+    if (!reason) return 1;
+    lua_pushstring(L, reason);
+    return 2;
+}
+int h_get_ped_outfit_state(lua_State* L) {  // lab only
+    int missing = -1;
+    lua_pushinteger(L, g_env.pedOutfitState ? g_env.pedOutfitState(bodyPed(L), missing) : 0);
+    lua_pushinteger(L, missing);
+    return 2;
 }
 int h_reset_ped_body(lua_State* L) { return bodyResult(L, g_env.resetBody ? g_env.resetBody(bodyPed(L)) : "unsupported"); }
 struct EntityLists {
@@ -4446,7 +4465,7 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
         {"set_player_outfit_refs", h_set_player_outfit_refs}, {"player_outfit_refs_state", h_player_outfit_refs_state},
         {"scan_player_bones", h_scan_bones}, {"preview_player_bones", h_preview_bones}, {"clear_player_bones", h_clear_bones},
         {"set_ped_body_shape", h_set_ped_body_shape}, {"get_ped_body_shape", h_get_ped_body_shape},
-        {"get_ped_body_controls", h_get_ped_body_controls}, {"get_ped_head_mesh", h_get_ped_head_mesh}, {"dump_ped_head", h_dump_ped_head}, {"get_ped_outfit_now", h_get_ped_outfit_now}, {"set_ped_body_scale", h_set_ped_body_scale},
+        {"get_ped_body_controls", h_get_ped_body_controls}, {"get_ped_head_mesh", h_get_ped_head_mesh}, {"dump_ped_head", h_dump_ped_head}, {"get_ped_outfit_now", h_get_ped_outfit_now}, {"set_ped_outfit", h_set_ped_outfit}, {"get_ped_outfit_state", h_get_ped_outfit_state}, {"set_ped_body_scale", h_set_ped_body_scale},
         {"reset_ped_body", h_reset_ped_body},
         {"vehicle_plate", h_vehicle_plate}, {"set_vehicle_plate", h_set_vehicle_plate},
         {"vehicle_sign", h_vehicle_sign},
