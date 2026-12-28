@@ -6344,7 +6344,7 @@ void pushNode(uint16_t net, uint8_t node, const std::vector<uint8_t>& data);
 void pushControls(uint16_t net, const std::vector<uint8_t>& data);
 void pushEvent(uint8_t event, const std::vector<uint8_t>& data, uint64_t now);
 // A copy walks to a back seat past a player at the wheel (animsync.h): the driver's door is locked here meanwhile.
-bool lockForBackSeat(Vehicle v, uint16_t net, uint16_t player, uint64_t now);
+namespace vsync { bool lockForBackSeat(Vehicle v, uint16_t net, uint16_t player, uint64_t now); }
 // A copy in cover whose player aims or fires over it (aimsync.h, included after animsync.h, which asks it). Down: it
 // stays in cover; Up: it is up with its weapon out; Back: that is over, it goes into cover again.
 namespace aimsync {
