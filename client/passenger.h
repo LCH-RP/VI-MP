@@ -75,6 +75,7 @@ struct State {
 // when his copy was put back at the wheel. With that door locked here (only in our game) the way in is the passenger's.
 void lockDriverDoor(Vehicle v, uint64_t now) {
     if (!g_cfg.enterLockDoor || !v.valid()) return;
+    vsync::releaseBackSeat("we get in by G");  // or its lock would be read as how the door was
     g.doorWas = gta::invoke<int>(0xE972168150B97EF6ull, v, 0);  // GET_VEHICLE_INDIVIDUAL_DOOR_LOCK_STATUS
     g.carWas = gta::invoke<int>(0xB0DB962C379802EBull, v);      // GET_VEHICLE_DOOR_LOCK_STATUS
     gta::invoke<void>(0x6A33BF09560E28AEull, v, 0, 2);          // SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED: locked

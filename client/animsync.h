@@ -235,8 +235,11 @@ bool boardRemote(uint16_t id, Remote& rm, uint64_t now) {
             rm.board.refused = o.veh;
             return false;
         }
-        // A passenger seat past a player at the wheel here: seated at once, no walk to the door.
-        if (o.seat >= 0 && canOrder && playerAt(pedInSeat(vehicleFor(o.veh), -1))) {
+        // A back seat past a player at the wheel here: it walks to its door, with the driver's door locked meanwhile. One
+        // seen pulling them out all the same is stopped above. The front seat, or no lock: seated at once, no walk.
+        const bool pastPlayer = o.seat >= 0 && canOrder && playerAt(pedInSeat(vehicleFor(o.veh), -1));
+        const bool walksIn = pastPlayer && o.seat >= 1 && vsync::lockForBackSeat(vehicleFor(o.veh), o.veh, id, now);
+        if (pastPlayer && !walksIn) {
             PED::SET_PED_INTO_VEHICLE(rm.ped, vehicleFor(o.veh), o.seat);
             ++g_noJack;
             logf("enter anim: player %u (%s) gets into seat %d of vehicle %u, a player at its wheel: seated at once, no animation "
@@ -254,9 +257,9 @@ bool boardRemote(uint16_t id, Remote& rm, uint64_t now) {
             return false;
         }
         bb(id, "enter-vehicle", nullptr, static_cast<float>(o.seat));
-        TASK::TASK_ENTER_VEHICLE(rm.ped, vehicleFor(o.veh), 20000, o.seat, 2.0f, 1);
-        logf("enter anim: player %u (%s) TASK_ENTER_VEHICLE into vehicle %u seat %d, %.1f m away (%s)", id, rm.name.c_str(), o.veh,
-             o.seat, in.dist, o.why);
+        TASK::TASK_ENTER_VEHICLE(rm.ped, vehicleFor(o.veh), 20000, o.seat, walksIn && in.dist < 4.0f ? 1.0f : 2.0f, 1);
+        logf("enter anim: player %u (%s) TASK_ENTER_VEHICLE into vehicle %u seat %d, %.1f m away (%s%s)", id, rm.name.c_str(), o.veh,
+             o.seat, in.dist, o.why, walksIn ? ", past a player at its wheel: the driver's door locked here meanwhile" : "");
         rm.follow.lastIssued = 0;
         return true;
     }

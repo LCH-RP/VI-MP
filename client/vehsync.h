@@ -747,6 +747,56 @@ uint64_t g_hornSaidAt = 0;
 Vehicle g_doorLockHere;
 int g_doorLockWas = 1;
 
+// The driver's door locked here, in our game alone, while a player's copy walks to a back seat past a player at the
+// wheel, as passenger.h does for our own way in: the way in left is the seat's own. One car at a time.
+struct BackSeatLock {
+    Vehicle car;
+    uint16_t net = 0, player = 0;
+    int doorWas = 0, carWas = 1;
+    uint64_t at = 0;
+} g_backSeat;
+
+bool lockForBackSeat(Vehicle v, uint16_t net, uint16_t player, uint64_t now) {
+    if (g_backSeat.car.valid() && g_backSeat.car == v && g_backSeat.player == player) return true;  // another seat of it
+    if (!g_cfg.enterLockDoor || !v.valid() || g_backSeat.car.valid() || g_doorLockHere.valid()) return false;
+    BackSeatLock l;
+    l.car = v, l.net = net, l.player = player, l.at = now;
+    l.doorWas = gta::invoke<int>(0xE972168150B97EF6ull, v, 0);  // GET_VEHICLE_INDIVIDUAL_DOOR_LOCK_STATUS
+    l.carWas = gta::invoke<int>(0xB0DB962C379802EBull, v);      // GET_VEHICLE_DOOR_LOCK_STATUS
+    if (l.carWas > 1) return false;                             // locked by a script or its owner: left as it is
+    gta::invoke<void>(0x6A33BF09560E28AEull, v, 0, 2);          // SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED: locked
+    g_backSeat = l;
+    g_doorLockHere = v, g_doorLockWas = l.carWas;  // not sent as locked while we own it
+    return true;
+}
+
+void releaseBackSeat(const char* why) {
+    if (!g_backSeat.car.valid()) return;
+    BackSeatLock l = g_backSeat;
+    g_backSeat = BackSeatLock{};
+    if (g_doorLockHere == l.car) g_doorLockHere = Vehicle{};
+    int now = -1;
+    if (ENTITY::DOES_ENTITY_EXIST(l.car)) {
+        gta::invoke<void>(0x6A33BF09560E28AEull, l.car, 0, l.doorWas < 0 ? 0 : l.doorWas);
+        now = gta::invoke<int>(0xB0DB962C379802EBull, l.car);
+        // One door locked leaves the car's own status at 11 (passenger.h): the car as it was too.
+        if (now != l.carWas) {
+            gta::invoke<void>(0xF8A2AA2669087595ull, l.car, 1);  // SET_VEHICLE_DOORS_LOCKED, 1: unlocked
+            now = gta::invoke<int>(0xB0DB962C379802EBull, l.car);
+        }
+    }
+    logf("enter anim: the driver's door of vehicle %u back as it was (%s; lock status %d, was %d)", l.net, why, now, l.carWas);
+}
+
+// Each frame: until its copy sits, stops getting in or is gone.
+void backSeatStep(uint64_t now) {
+    if (!g_backSeat.car.valid()) return;
+    auto f = g_remotes.find(g_backSeat.player);
+    if (f == g_remotes.end() || !f->second.spawned) return releaseBackSeat("its player is gone");
+    if (f->second.board.phase != anim::P_BOARDING || f->second.board.veh != g_backSeat.net) return releaseBackSeat("no longer getting in");
+    if (now - g_backSeat.at > 12000) releaseBackSeat("12 s passed");
+}
+
 // GET_IS_VEHICLE_ENGINE_RUNNING (vehicle): bit 2 of the engine's flags at +0x10 (game+0x4AB1900), the bit that
 // SET_VEHICLE_ENGINE_ON FALSE clears (game+0x5883D30).
 constexpr uint64_t kEngineRuns = 0xD33613CFE552CF8Aull;
@@ -1753,6 +1803,7 @@ void copies(Ped me, uint64_t now) {
         logf("veh polish: vehicle %u is no longer a copy: unlocked (it was locked as its last driver's)", net);
     }
     watchBoarding(me, now);
+    backSeatStep(now);
     for (auto& [net, c] : g_copies) {
         auto f = g_remotes.find(net);
         if (f == g_remotes.end() || !f->second.spawned || !(f->second.ped == c.v) || !ENTITY::DOES_ENTITY_EXIST(c.v)) continue;
