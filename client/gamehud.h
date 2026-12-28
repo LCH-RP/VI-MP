@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -78,6 +79,28 @@ constexpr Setting kSettings[] = {
 };
 constexpr size_t kCount = sizeof(kSettings) / sizeof(kSettings[0]);
 
+// The reticle's visibility, weapon out and aiming: two floats from 0 to 10, so not in kSettings. A script can only hide it
+// (SetGameInterfaceOption('reticle', 'off')): both at 0.
+constexpr const char* kReticle = "reticle";
+struct Reticle {
+    static constexpr uint16_t kAt[2] = {0x390, 0x394};
+    float out = 0, aiming = 0;
+
+    static Reticle read(const uint8_t* settings) {
+        Reticle r;
+        std::memcpy(&r.out, settings + kAt[0], sizeof r.out);
+        std::memcpy(&r.aiming, settings + kAt[1], sizeof r.aiming);
+        return r;
+    }
+    void write(uint8_t* settings) const {
+        std::memcpy(settings + kAt[0], &out, sizeof out);
+        std::memcpy(settings + kAt[1], &aiming, sizeof aiming);
+    }
+    bool valid() const { return out >= 0 && out <= 10 && aiming >= 0 && aiming <= 10; }  // false for NaN too
+    bool hidden() const { return out == 0 && aiming == 0; }
+    bool operator==(const Reticle& o) const { return out == o.out && aiming == o.aiming; }
+};
+
 constexpr uint8_t bit(Pack p) { return p == Pack::None ? 0 : static_cast<uint8_t>(1u << static_cast<int>(p)); }
 
 inline size_t countOff(uint8_t packsOff) {
@@ -96,6 +119,7 @@ struct Asks {
         uint8_t value;
     };
     std::vector<One> all;
+    std::vector<std::string> noReticle;  // who hides the reticle
 
     static size_t find(const std::string& name) {
         for (size_t i = 0; i < kCount; ++i)
@@ -115,22 +139,30 @@ struct Asks {
     void ownerStopped(const std::string& owner) {
         for (size_t i = all.size(); i-- > 0;)
             if (all[i].owner == owner) all.erase(all.begin() + static_cast<std::ptrdiff_t>(i));
+        hideReticle(owner, false);
+    }
+    void hideReticle(const std::string& owner, bool hide) {
+        for (size_t i = noReticle.size(); i-- > 0;)
+            if (noReticle[i] == owner) noReticle.erase(noReticle.begin() + static_cast<std::ptrdiff_t>(i));
+        if (hide) noReticle.push_back(owner);
     }
 };
 
 // What each setting is held at: kNo, the player's own. A script's ask comes before the server's packs.
 struct Want {
     uint8_t value[kCount];
+    bool noReticle = false;
 
     explicit Want(uint8_t packsOff = 0, const Asks* asks = nullptr) {
         for (size_t i = 0; i < kCount; ++i) value[i] = (packsOff & bit(kSettings[i].pack)) ? kSettings[i].off : kNo;
-        if (asks)
-            for (const Asks::One& a : asks->all) value[a.setting] = a.value;
+        if (!asks) return;
+        for (const Asks::One& a : asks->all) value[a.setting] = a.value;
+        noReticle = !asks->noReticle.empty();
     }
     bool any() const {
         for (uint8_t v : value)
             if (v != kNo) return true;
-        return false;
+        return noReticle;
     }
 };
 
@@ -138,11 +170,13 @@ struct Hold {
     bool held[kCount] = {};
     uint8_t before[kCount] = {};
     uint8_t at[kCount] = {};  // the value held
+    bool reticleHeld = false;
+    Reticle reticleBefore;
 
     bool any() const {
         for (bool h : held)
             if (h) return true;
-        return false;
+        return reticleHeld;
     }
 
     bool apply(uint8_t* settings, const Want& want) {
@@ -162,7 +196,20 @@ struct Hold {
                 held[i] = false;
             }
         }
+        holdReticle(settings, want.noReticle);
         return true;
+    }
+    // Values the game's menu cannot give are not the reticle's: left alone.
+    void holdReticle(uint8_t* settings, bool hide) {
+        const Reticle now = Reticle::read(settings);
+        if (hide && now.valid()) {
+            if (!reticleHeld) reticleBefore = now;
+            reticleHeld = true;
+            if (!now.hidden()) Reticle{}.write(settings);
+        } else if (!hide && reticleHeld) {
+            reticleBefore.write(settings);
+            reticleHeld = false;
+        }
     }
     bool apply(uint8_t* settings, uint8_t packsOff) { return apply(settings, Want(packsOff)); }
 };
@@ -175,14 +222,16 @@ struct Own {
     bool has[kCount] = {};
     uint8_t value[kCount] = {};
     uint8_t ours[kCount] = {};  // bit v: held at v at some time since the value was noted
+    bool hasReticle = false;
+    Reticle reticle;
 
     bool any() const {
         for (bool h : has)
             if (h) return true;
-        return false;
+        return hasReticle;
     }
 
-    // One "<offset> <value> <ours>" line each, in hex.
+    // One "<offset> <value> <ours>" line each, in hex; the reticle's as "reticle <out> <aiming>" in tenths.
     std::string text() const {
         std::string out;
         char line[24];
@@ -192,8 +241,14 @@ struct Own {
                           static_cast<unsigned>(ours[i]));
             out += line;
         }
+        if (hasReticle) {
+            std::snprintf(line, sizeof line, "%s %d %d\n", kReticle, tenths(reticle.out), tenths(reticle.aiming));
+            out += line;
+        }
         return out;
     }
+
+    static int tenths(float v) { return static_cast<int>(v * 10 + 0.5f); }
 
     // Lines that are not a setting of ours, or whose value it cannot have, are skipped.
     void read(const std::string& from) {
@@ -203,6 +258,13 @@ struct Own {
             if (e == std::string::npos) e = from.size();
             const std::string line = from.substr(p, e - p);
             p = e + 1;
+            int shownOut = 0, shownAiming = 0;
+            if (std::sscanf(line.c_str(), "reticle %d %d", &shownOut, &shownAiming) == 2) {
+                reticle.out = static_cast<float>(shownOut) / 10;
+                reticle.aiming = static_cast<float>(shownAiming) / 10;
+                hasReticle = reticle.valid() && !reticle.hidden();
+                continue;
+            }
             unsigned offset = 0, v = 0, held = 0;
             const int n = std::sscanf(line.c_str(), "%x %x %x", &offset, &v, &held);
             if (n < 2 || v > kMaxValue || held > 0xF) continue;
@@ -234,6 +296,12 @@ struct Own {
                 has[i] = false;  // the game did not save ours
             }
         }
+        if (hasReticle && Reticle::read(settings).hidden()) {
+            reticle.write(settings);
+            ++n;
+        } else {
+            hasReticle = false;
+        }
         return n;
     }
 
@@ -250,6 +318,12 @@ struct Own {
             } else if (has[i] && settings[kSettings[i].at] != value[i]) {
                 has[i] = false;  // changed by the player
             }
+        }
+        if (hold.reticleHeld) {
+            reticle = hold.reticleBefore;
+            hasReticle = !reticle.hidden();
+        } else if (hasReticle && !(Reticle::read(settings) == reticle)) {
+            hasReticle = false;
         }
     }
 };

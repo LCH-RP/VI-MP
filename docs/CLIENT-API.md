@@ -1060,6 +1060,8 @@ VI:MP carries 48 kHz Opus voice over UDP; the voice chat itself is a resource th
   | `0` default, `1` large | `minimap_size`, `reticle_size` |
   | `0` to `3` (the place in the menu's list, from 0) | `reticle_shape`, `trajectory` (`'off'` is its last one, always off) |
 
+  `'reticle'` takes only `'off'` (or `false`): the reticle is not drawn, weapon out or aiming, until `nil`. Lab builds only.
+
   The options that help to read the screen (language, text size, colours, subtitles) are left out on purpose.
 
 ### Keys reserved by VI:MP / game layers (avoid binding these in resources)

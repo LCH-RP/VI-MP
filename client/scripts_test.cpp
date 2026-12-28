@@ -1129,6 +1129,8 @@ int pauseTest() {
         assert(SetGameInterfaceOption('hit_markers', false))
         assert(SetGameInterfaceOption('minimap_size', 1))
         assert(SetGameInterfaceOption('ammo', 'off') and SetGameInterfaceOption('ammo', nil))
+        assert(SetGameInterfaceOption('reticle', 'off') and SetGameInterfaceOption('reticle', nil))
+        assert(not SetGameInterfaceOption('reticle', 'on'))
         local ok, why = SetGameInterfaceOption('radar', 'off')
         assert(not ok and why == 'unknown option')
         ok, why = SetGameInterfaceOption('minimap_size', 'off')

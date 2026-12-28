@@ -170,6 +170,47 @@ int main() {
         check(again.giveBack(saved) == 2 && std::memcmp(copy, saved, sizeof saved) == 0, "saved at any value a server held: given back");
         check(step(0) && !h.any() && std::memcmp(copy, g_block, sizeof copy) == 0, "nothing asked: as before");
     }
+    {
+        // The reticle: hidden for as long as a script asks, then as the player had it, also after a game that closed hidden.
+        playerDefaults();
+        const Reticle mine{5.5f, 10};
+        mine.write(g_block);
+        uint8_t copy[kSettingsSize];
+        std::memcpy(copy, g_block, sizeof copy);
+        Hold h;
+        Asks asks;
+        Own own;
+        auto step = [&] {
+            const bool ok = h.apply(g_block, Want(0, &asks));
+            own.follow(g_block, h);
+            return ok;
+        };
+        asks.hideReticle("a", true);
+        asks.hideReticle("a", true);
+        asks.hideReticle("b", true);
+        check(step() && Want(0, &asks).any() && Reticle::read(g_block).hidden(), "reticle: hidden");
+        copy[0x390] = copy[0x391] = copy[0x392] = copy[0x393] = copy[0x394] = copy[0x395] = copy[0x396] = copy[0x397] = 0;
+        check(std::memcmp(copy, g_block, sizeof copy) == 0, "reticle: nothing else changed");
+        Reticle{3, 3}.write(g_block);
+        check(step() && Reticle::read(g_block).hidden(), "reticle: changed while held, hidden again");
+        asks.hideReticle("a", false);
+        check(step() && Reticle::read(g_block).hidden(), "reticle: another resource still hides it");
+        Own again;
+        again.read(own.text());
+        check(again.giveBack(g_block) == 1 && Reticle::read(g_block) == mine, "reticle: saved hidden, given back at the next start");
+        check(step(), "reticle: hidden again");
+        asks.ownerStopped("b");
+        check(step() && !h.any() && Reticle::read(g_block) == mine, "reticle: the resource stops, the player's again");
+        Own fine;
+        fine.read(own.text());
+        check(fine.giveBack(g_block) == 0 && !fine.any() && Reticle::read(g_block) == mine, "reticle: saved as the player had it, note dropped");
+        Reticle{2, 2}.write(g_block);
+        check(step() && !own.any(), "reticle: changed by the player, note dropped");
+        asks.hideReticle("a", true);
+        const Reticle odd{250, 1};
+        odd.write(g_block);
+        check(step() && !h.reticleHeld && Reticle::read(g_block) == odd, "reticle: unknown values left alone");
+    }
     std::printf(g_fail ? "gamehud_test: %d failed\n" : "gamehud_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

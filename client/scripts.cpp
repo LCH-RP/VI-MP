@@ -4141,7 +4141,11 @@ int h_interface_option(lua_State* L) {
     const std::string& who = vmOf(L)->name;
     const size_t i = gamehud::Asks::find(name);
     const char* why = nullptr;
-    if (i == gamehud::kCount) {
+    if (!std::strcmp(name, gamehud::kReticle)) {
+        const bool off = lua_type(L, 2) == LUA_TSTRING && !std::strcmp(lua_tostring(L, 2), "off");
+        if (off || lua_isnoneornil(L, 2)) g_interfaceAsks.hideReticle(who, off);
+        else why = "invalid value";
+    } else if (i == gamehud::kCount) {
         why = "unknown option";
     } else if (lua_isnoneornil(L, 2)) {
         g_interfaceAsks.drop(who, i);
