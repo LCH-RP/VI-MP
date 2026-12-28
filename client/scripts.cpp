@@ -3841,7 +3841,7 @@ int h_get_ped_outfit_now(lua_State* L) {  // lab only
 int h_set_ped_outfit(lua_State* L) {  // lab only
     std::vector<uint32_t> items, variants;
     readOutfitLists(L, 2, items, variants);
-    const char* reason = g_env.setPedOutfit ? g_env.setPedOutfit(bodyPed(L), items, variants) : "unsupported";
+    const char* reason = g_env.setPedOutfit ? g_env.setPedOutfit(bodyPed(L), items, variants, lua_toboolean(L, 4) != 0) : "unsupported";
     lua_pushboolean(L, !reason);
     if (!reason) return 1;
     lua_pushstring(L, reason);

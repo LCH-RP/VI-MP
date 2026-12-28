@@ -216,7 +216,8 @@ struct Env {
     // GetPedOutfitNow, lab only: what any ped of this game wears, { hash, variant, category }. Null when read, otherwise why not.
     const char* (*pedOutfit)(Entity ped, std::vector<std::array<uint32_t, 3>>& rows) = nullptr;
     // SetPedOutfit, lab only: dresses a body a script made in this game. Null when it was taken, otherwise why not.
-    const char* (*setPedOutfit)(Entity ped, const std::vector<uint32_t>& items, const std::vector<uint32_t>& variants) = nullptr;
+    // exact: the list is all it wears, so what its model brought besides comes off.
+    const char* (*setPedOutfit)(Entity ped, const std::vector<uint32_t>& items, const std::vector<uint32_t>& variants, bool exact) = nullptr;
     // GetPedOutfitState, lab only: 0 not asked for, 1 being dressed, 2 done, -1 not dressed; missing: items not on (-1: not read).
     int (*pedOutfitState)(Entity ped, int& missing) = nullptr;
     unsigned (*scanBones)(const std::string&, bonepreview::Scan&) = nullptr;

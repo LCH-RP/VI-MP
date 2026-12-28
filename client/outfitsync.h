@@ -1029,11 +1029,17 @@ void stepLocalDress(Ped me, uint64_t now) {
 // time puts its outfit on; the others wait or only keep theirs. Nothing of it is sent to anybody.
 struct PedDress {
     LocalDress d;
+    outfit::List list;  // d.list, which goes when the dressing ends
     Loose loose;
     Ped ped{};
     uint64_t asked = 0;
     int state = 1;     // 1 waiting or being dressed, 2 done, -1 not dressed
     int missing = -1;  // items not on after the last pass (-1: not read)
+    // exact: the list is everything the body wears. A script's ped comes with what its model picked (makeup, brows), and an
+    // outfit put on leaves those there: they are taken off, and the look is built again as a whole, which paints it.
+    bool exact = false;
+    int tidy = 0;  // 0 not yet, 1 extras taken off, 2 built again, 3 done
+    uint64_t tidyAt = 0;
 };
 std::map<std::pair<uint64_t, uint64_t>, PedDress> g_pedDress;  // by the ped's two cells
 constexpr size_t kMaxPedDress = 8;
@@ -1047,7 +1053,7 @@ void endPedDress() {
     g_pedDress.clear();
 }
 
-const char* dressPed(Ped p, const outfit::List& list, uint64_t now) {
+const char* dressPed(Ped p, const outfit::List& list, bool exact, uint64_t now) {
     if (!on() || !g_body) return "not available";
     if (list.empty()) return "no items";
     if (!p.valid() || !ENTITY::DOES_ENTITY_EXIST(p)) return "no ped";
@@ -1059,9 +1065,11 @@ const char* dressPed(Ped p, const outfit::List& list, uint64_t now) {
     x.ped = x.d.owner = p;
     x.d.list = list;
     for (outfit::Item& i : x.d.list) i.variant = outfit::poolVariant(i.variant);
+    x.list = x.d.list;
     x.d.job = outfit::Dress(now);
     x.d.active = true;
     x.asked = now;
+    x.exact = exact;
     g_pedDress[pedKey(p)] = std::move(x);
     return nullptr;
 }
@@ -1071,6 +1079,45 @@ int pedDressState(Ped p, int& missing) {
     const auto it = g_pedDress.find(pedKey(p));
     missing = it == g_pedDress.end() ? -1 : it->second.missing;
     return it == g_pedDress.end() ? 0 : it->second.state;
+}
+
+// One step of what `exact` asks for, once the outfit is on. True while there is more to do.
+bool stepTidy(PedDress& x, uint64_t now) {
+    if (!x.exact || x.tidy == 3) return false;
+    if (now < x.tidyAt) return true;
+    outfit::List worn;
+    if (!hasClothes(x.ped) || !wears(x.ped, worn)) {
+        x.tidy = 3;
+        return false;
+    }
+    if (x.tidy == 0) {
+        std::string took;
+        if (vimp::gamehost::has_native({ometa::kTakeOffNative}))
+            for (const outfit::Item& w : worn) {
+                const bool wanted = std::any_of(x.list.begin(), x.list.end(), [&](const outfit::Item& i) { return i.hash == w.hash; });
+                if (wanted || !removeLocalPiece(x.ped, w.hash)) continue;
+                char b[12];
+                snprintf(b, sizeof b, " %08X", w.hash);
+                took += b;
+            }
+        logf("outfit: a script's ped: took off what its model brought:%s", took.empty() ? " nothing" : took.c_str());
+        x.tidy = 1;
+        x.tidyAt = now + 400;
+        return true;
+    }
+    if (x.tidy == 1) {
+        const char* why = ometa::ready() ? ometa::rebuildPed(x.ped, [](Ped p, uint32_t h) { return nCapture(p, h); }) : "not available";
+        if (why) logf("outfit: a script's ped: look not built again: %s", why);
+        x.tidy = 2;
+        x.tidyAt = now + 900;
+        return true;
+    }
+    // The build can drop a piece (a head without its owner near): put back one by one.
+    x.missing = outfit::missing(x.list, worn);
+    logf("outfit: a script's ped: built again, %d of %zu items not on, wearing %zu", x.missing, x.list.size(), worn.size());
+    if (x.missing > 0) startLoose(x.loose, x.ped, x.list, worn, now);
+    x.tidy = 3;
+    return !x.loose.pieces.empty();
 }
 
 void stepPedDress(uint64_t now) {
@@ -1103,7 +1150,7 @@ void stepPedDress(uint64_t now) {
             stepDress(x.d, x.loose, x.ped, "a script's ped", now);
             if (x.d.active) {
                 if (x.d.job.checked) x.missing = x.d.job.last;
-                if (x.d.job.settled() && x.d.job.checked && !x.d.job.again && x.state == 1 && x.loose.pieces.empty()) x.state = 2;
+                if (x.d.job.settled() && x.d.job.checked && !x.d.job.again && x.state == 1 && x.loose.pieces.empty() && !stepTidy(x, now)) x.state = 2;
             } else if (x.state == 1 && x.loose.pieces.empty()) {
                 x.state = pass > 0 ? 2 : -1;
             }

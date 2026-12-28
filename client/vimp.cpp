@@ -12185,7 +12185,7 @@ void scriptMain() {
             for (const auto& it : worn) rows.push_back({it.hash, it.variant, osync::nSlot(it.hash)});
             return nullptr;
         };
-        env.setPedOutfit = [](Entity ped, const std::vector<uint32_t>& items, const std::vector<uint32_t>& variants) -> const char* {
+        env.setPedOutfit = [](Entity ped, const std::vector<uint32_t>& items, const std::vector<uint32_t>& variants, bool exact) -> const char* {
             if (!ped.valid() || !entity_view::exists(ped)) return "no ped";
             const Ped me = pedread::local_ped();
             if (ped.a == me.a && ped.b == me.b) return "our own ped";  // SetPlayerOutfit
@@ -12198,7 +12198,7 @@ void scriptMain() {
                 if (i < variants.size()) it.variant = variants[i];
                 l.push_back(it);
             }
-            return osync::dressPed(ped, l, GetTickCount64());
+            return osync::dressPed(ped, l, exact, GetTickCount64());
         };
         env.pedOutfitState = [](Entity ped, int& missing) { return osync::pedDressState(ped, missing); };
         env.bodyResourceStopped = [](const std::string& resource) { pedbody::g_peds.resourceStopped(resource); };
