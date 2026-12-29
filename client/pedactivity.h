@@ -318,6 +318,8 @@ inline void phoneRemote(uint16_t id, Remote& rm, uint64_t now) {
         return;
     }
     c.submitted(action, actual);
+    logf("activity: player %u's copy: phone %s, state %d (was %d)", static_cast<unsigned>(id),
+         action == handheld::Action::Make ? "made" : action == handheld::Action::Change ? "changed" : "put away", c.desired, actual);
     if (action == handheld::Action::Make) releaseModel();
     ++g.applyCount;
 }
@@ -379,6 +381,8 @@ inline void step(Ped me, uint64_t now) {
         ++g.txCount;
         if (mine.kind == ACT_HANDS_UP)
             logf("activity: ours: hands up");
+        else if (mine.kind == ACT_PHONE)
+            logf("activity: ours: phone, state %d", static_cast<int>(mine.flags) - 1);
         else if (mine.scenario)
             logf("activity: ours: scenario 0x%08X (%s)", mine.scenario, scenario.usedHint ? "confirmed the resource request" : "read active type");
         else if (usingScen)
